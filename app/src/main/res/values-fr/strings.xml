@@ -9,4 +9,6 @@
     <string name="empty_day">Aucune photo prise le %1$s</string>
     <string name="empty_month">Aucune photo de %1$s</string>
     <string name="empty_timeline">Aucune photo</string>
+    <string name="permission_partial">Accès limité aux photos sélectionnées</string>
+    <string name="permission_manage">Modifier</string>
 </resources>

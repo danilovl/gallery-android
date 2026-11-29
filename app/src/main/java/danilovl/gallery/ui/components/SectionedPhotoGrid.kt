@@ -1,7 +1,10 @@
 package danilovl.gallery.ui.components
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,15 +12,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridLayoutInfo
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,25 +31,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import danilovl.gallery.data.Photo
-import danilovl.gallery.util.DateUtils
 
-enum class SubGroup { MONTH, DAY }
+/** Discrete cell sizes (dp) the pinch gesture steps through. */
+private val CELL_LEVELS = intArrayOf(72, 90, 110, 150, 220)
+private const val DEFAULT_LEVEL = 2
+private const val ZOOM_STEP = 1.3f
+private const val THUMB_BUCKET_PX = 64
 
-private const val MIN_CELL = 72f
-private const val MAX_CELL = 220f
-private const val DEFAULT_CELL = 110f
+private val HeaderHeight = 40.dp
+private val GridStartPadding = 4.dp
+private val GridEndPadding = 24.dp
 
-private sealed interface Section {
-    val label: String
-    data class Sub(override val label: String) : Section
-    data class Item(override val label: String, val photo: Photo) : Section
-}
-
+/** @param photos must be sorted newest first (as provided by GalleryIndex). */
 @Composable
 fun SectionedPhotoGrid(
     photos: List<Photo>,
@@ -57,98 +61,118 @@ fun SectionedPhotoGrid(
         return
     }
 
-    val sortedPhotos = remember(photos) { photos.sortedByDescending { it.dateTaken } }
-    val sections = remember(sortedPhotos, subGroup) { buildSections(sortedPhotos, subGroup) }
-    var selectedIndex by remember { mutableStateOf<Int?>(null) }
-    var cellSize by rememberSaveable { mutableFloatStateOf(DEFAULT_CELL) }
+    val sections = remember(photos, subGroup) { buildSections(photos, subGroup) }
+    var selectedId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var level by rememberSaveable { mutableIntStateOf(DEFAULT_LEVEL) }
 
     val gridState = rememberLazyGridState()
     val density = LocalDensity.current
-    val headerHeightPx = remember(density) { with(density) { 40.dp.toPx() } }
+    val headerHeightPx = with(density) { HeaderHeight.toPx() }
 
-    val stickyHeaderInfo by remember(sections, headerHeightPx) {
-        derivedStateOf {
-            val layoutInfo = gridState.layoutInfo
-            val visibleItems = layoutInfo.visibleItemsInfo
-            if (visibleItems.isEmpty()) return@derivedStateOf null
-
-            val firstItem = visibleItems.first()
-            val section = sections.getOrNull(firstItem.index) ?: return@derivedStateOf null
-
-            val nextHeader = visibleItems.drop(1).firstOrNull {
-                val s = sections.getOrNull(it.index)
-                s is Section.Sub
-            }
-
-            val firstHeaderOffset = if (section is Section.Sub) {
-                firstItem.offset.y.toFloat()
-            } else {
-                -1f
-            }
-
-            val baseOffset = firstHeaderOffset.coerceAtLeast(0f)
-
-            val pushOffset = nextHeader?.let {
-                if (it.offset.y < headerHeightPx) it.offset.y - headerHeightPx else 0f
-            } ?: 0f
-
-            val finalOffset = if (pushOffset < 0) pushOffset else baseOffset
-            section.label to finalOffset
-        }
+    val stickyLabel by remember(sections) {
+        derivedStateOf { sections.getOrNull(gridState.firstVisibleItemIndex)?.label }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .clipToBounds()
             .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        if (event.changes.size >= 2) {
-                            val zoom = event.calculateZoom()
-                            if (zoom != 1f) {
-                                cellSize = (cellSize * zoom).coerceIn(MIN_CELL, MAX_CELL)
-                                event.changes.forEach { it.consume() }
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    android.util.Log.d("GalleryDbg", "grid down consumed=${down.isConsumed}")
+                    var accumulated = 1f
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.changes.count { it.pressed } >= 2) {
+                            accumulated *= event.calculateZoom()
+                            if (accumulated > ZOOM_STEP) {
+                                level = (level + 1).coerceAtMost(CELL_LEVELS.lastIndex)
+                                accumulated = 1f
+                            } else if (accumulated < 1f / ZOOM_STEP) {
+                                level = (level - 1).coerceAtLeast(0)
+                                accumulated = 1f
                             }
+                            event.changes.forEach { it.consume() }
                         }
-                    }
+                    } while (event.changes.any { it.pressed })
                 }
             }
     ) {
+        val contentWidth = maxWidth - GridStartPadding - GridEndPadding
+        val columns = (contentWidth / CELL_LEVELS[level].dp).toInt().coerceAtLeast(1)
+        val thumbnailPx = remember(contentWidth, columns, density) {
+            val cellPx = with(density) { (contentWidth / columns).roundToPx() }
+            ((cellPx + THUMB_BUCKET_PX - 1) / THUMB_BUCKET_PX) * THUMB_BUCKET_PX
+        }
+
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(cellSize.dp),
+            columns = GridCells.Fixed(columns),
             state = gridState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 4.dp, end = 24.dp, top = 0.dp, bottom = 8.dp)
+            contentPadding = PaddingValues(start = GridStartPadding, end = GridEndPadding, bottom = 8.dp)
         ) {
-            sections.forEach { section ->
-                when (section) {
-                    is Section.Sub -> item(span = { GridItemSpan(maxLineSpan) }) {
-                        SubHeader(section.label)
-                    }
-
-                    is Section.Item -> item {
-                        PhotoCell(section.photo) {
-                            selectedIndex = sortedPhotos.indexOf(section.photo)
-                        }
+            items(
+                count = sections.size,
+                key = { sections[it].key },
+                contentType = { if (sections[it] is Section.Header) 0 else 1 },
+                span = { if (sections[it] is Section.Header) GridItemSpan(maxLineSpan) else GridItemSpan(1) }
+            ) { index ->
+                when (val section = sections[index]) {
+                    is Section.Header -> SubHeader(section.label)
+                    is Section.Item -> PhotoCell(section.photo, thumbnailPx) {
+                        android.util.Log.d("GalleryDbg", "cell click ${section.photo.id}")
+                        selectedId = section.photo.id
                     }
                 }
             }
         }
 
-        stickyHeaderInfo?.let { (label, offset) ->
-            StickyHeaderOverlay(label, offset)
+        stickyLabel?.let { label ->
+            StickyHeaderOverlay(label) {
+                stickyHeaderOffset(gridState.layoutInfo, sections, headerHeightPx)
+            }
         }
     }
 
-    selectedIndex?.let { index ->
-        PhotoViewer(
-            photos = sortedPhotos,
-            initialIndex = index,
-            onDismiss = { selectedIndex = null }
-        )
+    selectedId?.let { id ->
+        val index = remember(photos, id) { photos.indexOfFirst { it.id == id } }
+        if (index < 0) {
+            // Photo was deleted while the viewer was open (or before state restore).
+            LaunchedEffect(id) { selectedId = null }
+        } else {
+            PhotoViewer(
+                photos = photos,
+                initialIndex = index,
+                onPhotoChanged = { selectedId = it.id },
+                onDismiss = { selectedId = null }
+            )
+        }
     }
+}
+
+/** Offset of the pinned header: follows the real header at the top and is pushed up by the next one. */
+private fun stickyHeaderOffset(
+    layoutInfo: LazyGridLayoutInfo,
+    sections: List<Section>,
+    headerHeightPx: Float
+): Float {
+    val visible = layoutInfo.visibleItemsInfo
+    if (visible.isEmpty()) return 0f
+    val first = visible[0]
+    val base = if (sections.getOrNull(first.index) is Section.Header) {
+        first.offset.y.toFloat().coerceAtLeast(0f)
+    } else {
+        0f
+    }
+    for (i in 1 until visible.size) {
+        val item = visible[i]
+        if (sections.getOrNull(item.index) is Section.Header) {
+            val y = item.offset.y.toFloat()
+            return if (y < headerHeightPx) y - headerHeightPx else base
+        }
+    }
+    return base
 }
 
 @Composable
@@ -164,14 +188,15 @@ private fun SubHeader(label: String) {
     )
 }
 
+/** [offsetY] is read in the layer block, so scrolling only re-draws the header, never recomposes it. */
 @Composable
-private fun StickyHeaderOverlay(label: String, offsetY: Float) {
+private fun StickyHeaderOverlay(label: String, offsetY: () -> Float) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier
             .fillMaxWidth()
-            .height(40.dp)
-            .graphicsLayer { translationY = offsetY }
+            .height(HeaderHeight)
+            .graphicsLayer { translationY = offsetY() }
     ) {
         Box(contentAlignment = Alignment.CenterStart) {
             Text(
@@ -179,39 +204,9 @@ private fun StickyHeaderOverlay(label: String, offsetY: Float) {
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 16.dp)
+                // Align with the in-grid headers, which are inset by the grid's start padding.
+                modifier = Modifier.padding(start = 16.dp + GridStartPadding, end = 16.dp)
             )
         }
     }
-}
-
-private fun buildSections(sortedPhotos: List<Photo>, subGroup: SubGroup): List<Section> {
-    val result = mutableListOf<Section>()
-    var lastSubKey: Int? = null
-    var currentLabel = ""
-    for (photo in sortedPhotos) {
-        val subKey = subGroupKey(photo, subGroup)
-        if (subKey != lastSubKey) {
-            currentLabel = "${DateUtils.year(photo.dateTaken)} ${subGroupLabel(photo, subGroup)}"
-            result.add(Section.Sub(currentLabel))
-            lastSubKey = subKey
-        }
-        result.add(Section.Item(currentLabel, photo))
-    }
-    return result
-}
-
-private fun subGroupKey(photo: Photo, subGroup: SubGroup): Int {
-    val year = DateUtils.year(photo.dateTaken)
-    val month = DateUtils.month(photo.dateTaken)
-    val day = DateUtils.dayOfMonth(photo.dateTaken)
-    return when (subGroup) {
-        SubGroup.MONTH -> year * 100 + month
-        SubGroup.DAY -> (year * 100 + month) * 100 + day
-    }
-}
-
-private fun subGroupLabel(photo: Photo, subGroup: SubGroup): String = when (subGroup) {
-    SubGroup.MONTH -> DateUtils.monthFull(DateUtils.month(photo.dateTaken))
-    SubGroup.DAY -> "${DateUtils.dayOfMonth(photo.dateTaken)} ${DateUtils.monthFull(DateUtils.month(photo.dateTaken))}"
 }

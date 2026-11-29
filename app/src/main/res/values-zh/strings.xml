@@ -9,4 +9,6 @@
     <string name="empty_day">没有在%1$s拍摄的照片</string>
     <string name="empty_month">没有%1$s的照片</string>
     <string name="empty_timeline">没有照片</string>
+    <string name="permission_partial">仅可访问所选照片</string>
+    <string name="permission_manage">更改</string>
 </resources>

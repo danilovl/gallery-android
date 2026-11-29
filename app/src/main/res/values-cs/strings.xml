@@ -9,4 +9,6 @@
     <string name="empty_day">Žádné fotky z %1$s</string>
     <string name="empty_month">Žádné fotky z %1$s</string>
     <string name="empty_timeline">Žádné fotky</string>
+    <string name="permission_partial">Přístup pouze k vybraným fotkám</string>
+    <string name="permission_manage">Změnit</string>
 </resources>

@@ -7,16 +7,18 @@ import danilovl.gallery.data.Photo
 import danilovl.gallery.ui.components.SectionedPhotoGrid
 import danilovl.gallery.ui.components.SubGroup
 import danilovl.gallery.util.DateUtils
+import java.time.LocalDate
+import java.time.Month
 
 @Composable
-fun MonthScreen(photos: List<Photo>) {
+fun MonthScreen(photosByMonth: Map<Month, List<Photo>>) {
     ChipFilterScreen(
-        items = (0..11).toList(),
-        initialSelection = DateUtils.currentMonth(),
+        items = DateUtils.monthOrder,
+        initialSelection = LocalDate.now().month,
         label = { DateUtils.monthShort(it) }
     ) { month ->
         SectionedPhotoGrid(
-            photos = photos.filter { DateUtils.month(it.dateTaken) == month },
+            photos = photosByMonth[month].orEmpty(),
             emptyText = stringResource(R.string.empty_month, DateUtils.monthFull(month)),
             subGroup = SubGroup.DAY
         )

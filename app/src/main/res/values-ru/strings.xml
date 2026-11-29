@@ -12,4 +12,6 @@
     <string name="empty_on_this_day">Нет фото, снятых %1$s в прошлые годы</string>
     <string name="empty_month">Нет фото за месяц: %1$s</string>
     <string name="empty_timeline">Нет фотографий</string>
+    <string name="permission_partial">Доступ только к выбранным фото</string>
+    <string name="permission_manage">Изменить</string>
 </resources>

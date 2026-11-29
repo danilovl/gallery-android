@@ -32,7 +32,8 @@ fun <T> ChipFilterScreen(
     label: (T) -> String,
     content: @Composable (T) -> Unit
 ) {
-    var selectedIndex by rememberSaveable(items, initialSelection) {
+    // No keys: a new-but-equal list must not reset the selection.
+    var selectedIndex by rememberSaveable {
         mutableIntStateOf(items.indexOf(initialSelection).coerceAtLeast(0))
     }
     val listState = rememberLazyListState()

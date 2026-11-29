@@ -12,7 +12,12 @@ import danilovl.gallery.util.LocaleHelper
 
 class MainActivity : ComponentActivity() {
 
-    private val viewModel: GalleryViewModel by viewModels()
+    private val viewModel: GalleryViewModel by viewModels { GalleryViewModel.Factory }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        android.util.Log.d("GalleryDbg", "activity touch action=${ev.actionMasked}")
+        return super.dispatchTouchEvent(ev)
+    }
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(LocaleHelper.wrap(newBase))
@@ -25,10 +30,7 @@ class MainActivity : ComponentActivity() {
             GalleryTheme {
                 GalleryApp(
                     viewModel = viewModel,
-                    onLanguageSelected = { code ->
-                        LocaleHelper.saveLanguage(this, code)
-                        recreate()
-                    }
+                    onLanguageSelected = { code -> LocaleHelper.setLanguage(this, code) }
                 )
             }
         }

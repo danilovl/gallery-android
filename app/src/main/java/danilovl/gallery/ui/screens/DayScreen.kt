@@ -6,17 +6,19 @@ import danilovl.gallery.R
 import danilovl.gallery.data.Photo
 import danilovl.gallery.ui.components.SectionedPhotoGrid
 import danilovl.gallery.util.DateUtils
+import java.time.DayOfWeek
+import java.time.LocalDate
 
 @Composable
-fun DayScreen(photos: List<Photo>) {
+fun DayScreen(photosByDay: Map<DayOfWeek, List<Photo>>) {
     ChipFilterScreen(
         items = DateUtils.weekdayOrder,
-        initialSelection = DateUtils.currentDayOfWeek(),
+        initialSelection = LocalDate.now().dayOfWeek,
         label = { DateUtils.weekdayShort(it) }
-    ) { dow ->
+    ) { day ->
         SectionedPhotoGrid(
-            photos = photos.filter { DateUtils.dayOfWeek(it.dateTaken) == dow },
-            emptyText = stringResource(R.string.empty_day, DateUtils.weekdayFull(dow))
+            photos = photosByDay[day].orEmpty(),
+            emptyText = stringResource(R.string.empty_day, DateUtils.weekdayFull(day))
         )
     }
 }

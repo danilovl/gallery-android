@@ -1,41 +1,78 @@
 package danilovl.gallery
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
-import danilovl.gallery.data.Photo
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import danilovl.gallery.data.GalleryIndex
 import danilovl.gallery.data.PhotoRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class GalleryViewModel(app: Application) : AndroidViewModel(app) {
+sealed interface GalleryUiState {
+    data object Loading : GalleryUiState
+    data class Content(val index: GalleryIndex) : GalleryUiState
+}
 
-    private val repo = PhotoRepository(app)
+class GalleryViewModel(private val repo: PhotoRepository) : ViewModel() {
 
-    private val _photos = MutableStateFlow<List<Photo>>(emptyList())
-    val photos: StateFlow<List<Photo>> = _photos.asStateFlow()
+    private val _state = MutableStateFlow<GalleryUiState>(GalleryUiState.Loading)
+    val state: StateFlow<GalleryUiState> = _state.asStateFlow()
 
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+    private val refreshRequests = MutableSharedFlow<Unit>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
 
-    private var loaded = false
+    private var started = false
 
-    fun loadIfNeeded() {
-        if (loaded) return
-        loaded = true
-        load()
+    /**
+     * Starts loading and observing the library. Safe to call repeatedly:
+     * later calls just trigger a reload (e.g. after the permission level changed).
+     */
+    @OptIn(FlowPreview::class)
+    fun start() {
+        if (started) {
+            refresh()
+            return
+        }
+        started = true
+        viewModelScope.launch {
+            merge(repo.changes().debounce(CHANGE_DEBOUNCE_MS), refreshRequests)
+                .onStart { emit(Unit) }
+                .conflate()
+                .collect {
+                    val photos = withContext(Dispatchers.IO) { repo.loadPhotos() }
+                    val index = withContext(Dispatchers.Default) { GalleryIndex.build(photos) }
+                    _state.value = GalleryUiState.Content(index)
+                }
+        }
     }
 
-    fun load() {
-        viewModelScope.launch {
-            _isLoading.value = true
-            val result = withContext(Dispatchers.IO) { repo.loadPhotos() }
-            _photos.value = result.sortedByDescending { it.dateTaken }
-            _isLoading.value = false
+    fun refresh() {
+        refreshRequests.tryEmit(Unit)
+    }
+
+    companion object {
+        private const val CHANGE_DEBOUNCE_MS = 500L
+
+        val Factory = viewModelFactory {
+            initializer {
+                val app = this[APPLICATION_KEY] as GalleryApplication
+                GalleryViewModel(app.photoRepository)
+            }
         }
     }
 }

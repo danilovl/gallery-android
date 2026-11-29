@@ -1,59 +1,67 @@
 package danilovl.gallery.util
 
-import java.text.DateFormatSymbols
-import java.util.Calendar
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.Month
+import java.time.MonthDay
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 import java.util.Locale
 
 object DateUtils {
 
-    private fun calendarOf(millis: Long): Calendar =
-        Calendar.getInstance().apply { timeInMillis = millis }
+    val weekdayOrder: List<DayOfWeek> = DayOfWeek.entries
 
-    fun dayOfWeek(millis: Long): Int = calendarOf(millis).get(Calendar.DAY_OF_WEEK)
+    val monthOrder: List<Month> = Month.entries
 
-    fun month(millis: Long): Int = calendarOf(millis).get(Calendar.MONTH)
+    fun weekdayShort(day: DayOfWeek): String =
+        displayName(TextStyle.SHORT_STANDALONE, TextStyle.SHORT, day::getDisplayName)
 
-    fun dayOfMonth(millis: Long): Int = calendarOf(millis).get(Calendar.DAY_OF_MONTH)
+    fun weekdayFull(day: DayOfWeek): String =
+        displayName(TextStyle.FULL_STANDALONE, TextStyle.FULL, day::getDisplayName)
 
-    fun year(millis: Long): Int = calendarOf(millis).get(Calendar.YEAR)
+    fun monthShort(month: Month): String =
+        displayName(TextStyle.SHORT_STANDALONE, TextStyle.SHORT, month::getDisplayName)
 
-    fun currentDayOfWeek(): Int = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
+    /** Nominative month name ("Январь"), suitable for headers and chips. */
+    fun monthFull(month: Month): String =
+        displayName(TextStyle.FULL_STANDALONE, TextStyle.FULL, month::getDisplayName)
 
-    fun currentMonth(): Int = Calendar.getInstance().get(Calendar.MONTH)
+    /** Day with month in the grammatically correct form ("15 января"). */
+    fun formatDayMonth(day: MonthDay): String = formatters().dayMonth.format(day)
 
-    val weekdayOrder = listOf(
-        Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY,
-        Calendar.THURSDAY, Calendar.FRIDAY, Calendar.SATURDAY, Calendar.SUNDAY
-    )
+    fun formatDateTime(millis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
+        formatters().dateTime.format(Instant.ofEpochMilli(millis).atZone(zone))
 
-    private fun symbols(locale: Locale) = DateFormatSymbols(locale)
+    private fun locale(): Locale = Locale.getDefault()
 
-    private fun String.capitalizeFirst(): String =
-        replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
-
-    fun weekdayShort(dayOfWeek: Int, locale: Locale = Locale.getDefault()): String =
-        symbols(locale).shortWeekdays[dayOfWeek].capitalizeFirst()
-
-    fun weekdayFull(dayOfWeek: Int, locale: Locale = Locale.getDefault()): String =
-        symbols(locale).weekdays[dayOfWeek].capitalizeFirst()
-
-    fun monthShort(month: Int, locale: Locale = Locale.getDefault()): String =
-        symbols(locale).shortMonths[month].capitalizeFirst()
-
-    fun monthFull(month: Int, locale: Locale = Locale.getDefault()): String =
-        symbols(locale).months[month].capitalizeFirst()
-
-    fun formatDayMonth(day: Int, month: Int, locale: Locale = Locale.getDefault()): String {
-        val cal = Calendar.getInstance().apply {
-            set(Calendar.DAY_OF_MONTH, day)
-            set(Calendar.MONTH, month)
-        }
-        val sdf = java.text.SimpleDateFormat("d MMMM", locale)
-        return sdf.format(cal.time)
+    /**
+     * Some platform versions return a number for standalone styles in certain locales;
+     * fall back to the format style in that case.
+     */
+    private inline fun displayName(
+        standalone: TextStyle,
+        fallback: TextStyle,
+        name: (TextStyle, Locale) -> String
+    ): String {
+        val locale = locale()
+        val value = name(standalone, locale)
+        val result = if (value.isEmpty() || value.all { it.isDigit() }) name(fallback, locale) else value
+        return result.replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
     }
 
-    fun formatDateTime(millis: Long, locale: Locale = Locale.getDefault()): String {
-        val sdf = java.text.SimpleDateFormat("d MMMM yyyy, HH:mm", locale)
-        return sdf.format(java.util.Date(millis))
+    private class Formatters(val locale: Locale) {
+        val dayMonth: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM", locale)
+        val dateTime: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm", locale)
+    }
+
+    @Volatile
+    private var cachedFormatters: Formatters? = null
+
+    private fun formatters(): Formatters {
+        val locale = locale()
+        return cachedFormatters?.takeIf { it.locale == locale }
+            ?: Formatters(locale).also { cachedFormatters = it }
     }
 }

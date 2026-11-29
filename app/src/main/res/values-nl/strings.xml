@@ -9,4 +9,6 @@
     <string name="empty_day">Geen foto\'s gemaakt op %1$s</string>
     <string name="empty_month">Geen foto\'s uit %1$s</string>
     <string name="empty_timeline">Geen foto\'s</string>
+    <string name="permission_partial">Alleen toegang tot geselecteerde foto\'s</string>
+    <string name="permission_manage">Wijzigen</string>
 </resources>
