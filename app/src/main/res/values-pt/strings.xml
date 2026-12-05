@@ -2,6 +2,9 @@
 <resources>
     <string name="app_name">Galeria</string>
     <string name="tab_day">Dia</string>
+    <string name="tab_on_this_day">Neste dia</string>
+    <string name="tab_language">Idioma</string>
+    <string name="empty_on_this_day">Nenhuma foto tirada em %1$s nos anos anteriores</string>
     <string name="tab_month">Mês</string>
     <string name="tab_timeline">Linha do tempo</string>
     <string name="permission_rationale">É necessário acesso às fotos para mostrar a sua galeria</string>
@@ -11,4 +14,21 @@
     <string name="empty_timeline">Nenhuma foto</string>
     <string name="permission_partial">Acesso apenas às fotos selecionadas</string>
     <string name="permission_manage">Alterar</string>
+    <string name="tab_settings">Definições</string>
+    <string name="showcase_title">Modo de visualização</string>
+    <string name="showcase_description">Só são mostradas as fotos que escolher. Para sair do modo ou alterar as fotos é necessária a impressão digital ou o bloqueio de ecrã.</string>
+    <string name="showcase_active">O modo de visualização está ativo: só são mostradas as fotos escolhidas.</string>
+    <string name="showcase_selected_count">Fotos selecionadas: %1$d</string>
+    <string name="showcase_select">Escolher fotos</string>
+    <string name="showcase_enter">Ativar modo de visualização</string>
+    <string name="showcase_exit">Sair do modo de visualização</string>
+    <string name="showcase_no_lock">Configure um bloqueio de ecrã (PIN, padrão, palavra-passe ou impressão digital) nas definições do sistema para usar o modo de visualização.</string>
+    <string name="showcase_cancel">Cancelar</string>
+    <string name="showcase_done">Concluído</string>
+    <string name="showcase_clear">Desmarcar tudo</string>
+    <string name="showcase_show_selected">Ver selecionadas</string>
+    <string name="showcase_show_all">Ver todas</string>
+    <string name="showcase_none_selected">Nenhuma foto selecionada</string>
+    <string name="showcase_next_selected">Próxima foto selecionada</string>
+    <string name="showcase_previous_selected">Foto selecionada anterior</string>
 </resources>

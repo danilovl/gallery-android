@@ -14,4 +14,21 @@
     <string name="empty_timeline">Нет фотографий</string>
     <string name="permission_partial">Доступ только к выбранным фото</string>
     <string name="permission_manage">Изменить</string>
+    <string name="tab_settings">Настройки</string>
+    <string name="showcase_title">Режим просмотра</string>
+    <string name="showcase_description">Показываются только выбранные вами фото. Для выхода из режима или изменения списка нужен отпечаток пальца или пароль блокировки экрана.</string>
+    <string name="showcase_active">Режим просмотра включён: показываются только выбранные фото.</string>
+    <string name="showcase_selected_count">Выбрано фото: %1$d</string>
+    <string name="showcase_select">Выбрать фото</string>
+    <string name="showcase_enter">Включить режим просмотра</string>
+    <string name="showcase_exit">Выйти из режима просмотра</string>
+    <string name="showcase_no_lock">Чтобы использовать режим просмотра, задайте блокировку экрана (PIN, графический ключ, пароль или отпечаток) в настройках системы.</string>
+    <string name="showcase_cancel">Отмена</string>
+    <string name="showcase_done">Готово</string>
+    <string name="showcase_clear">Снять всё</string>
+    <string name="showcase_show_selected">Показать выбранные</string>
+    <string name="showcase_show_all">Показать все</string>
+    <string name="showcase_none_selected">Нет выбранных фото</string>
+    <string name="showcase_next_selected">Следующее выбранное фото</string>
+    <string name="showcase_previous_selected">Предыдущее выбранное фото</string>
 </resources>

@@ -2,6 +2,9 @@
 <resources>
     <string name="app_name">Galerie</string>
     <string name="tab_day">Den</string>
+    <string name="tab_on_this_day">V tento den</string>
+    <string name="tab_language">Jazyk</string>
+    <string name="empty_on_this_day">Žádné fotky pořízené %1$s v předchozích letech</string>
     <string name="tab_month">Měsíc</string>
     <string name="tab_timeline">Časová osa</string>
     <string name="permission_rationale">Pro zobrazení galerie je vyžadován přístup k fotografiím</string>
@@ -11,4 +14,21 @@
     <string name="empty_timeline">Žádné fotky</string>
     <string name="permission_partial">Přístup pouze k vybraným fotkám</string>
     <string name="permission_manage">Změnit</string>
+    <string name="tab_settings">Nastavení</string>
+    <string name="showcase_title">Režim prohlížení</string>
+    <string name="showcase_description">Zobrazují se jen vámi vybrané fotky. K ukončení režimu nebo změně výběru je potřeba otisk prstu nebo zámek obrazovky.</string>
+    <string name="showcase_active">Režim prohlížení je zapnutý: zobrazují se jen vybrané fotky.</string>
+    <string name="showcase_selected_count">Vybrané fotky: %1$d</string>
+    <string name="showcase_select">Vybrat fotky</string>
+    <string name="showcase_enter">Zapnout režim prohlížení</string>
+    <string name="showcase_exit">Ukončit režim prohlížení</string>
+    <string name="showcase_no_lock">Pro použití režimu prohlížení nastavte v systému zámek obrazovky (PIN, gesto, heslo nebo otisk prstu).</string>
+    <string name="showcase_cancel">Zrušit</string>
+    <string name="showcase_done">Hotovo</string>
+    <string name="showcase_clear">Zrušit výběr</string>
+    <string name="showcase_show_selected">Zobrazit vybrané</string>
+    <string name="showcase_show_all">Zobrazit vše</string>
+    <string name="showcase_none_selected">Žádné vybrané fotky</string>
+    <string name="showcase_next_selected">Další vybraná fotka</string>
+    <string name="showcase_previous_selected">Předchozí vybraná fotka</string>
 </resources>

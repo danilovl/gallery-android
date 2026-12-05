@@ -2,6 +2,9 @@
 <resources>
     <string name="app_name">Galerij</string>
     <string name="tab_day">Dag</string>
+    <string name="tab_on_this_day">Op deze dag</string>
+    <string name="tab_language">Taal</string>
+    <string name="empty_on_this_day">Geen foto\'s gemaakt op %1$s in eerdere jaren</string>
     <string name="tab_month">Maand</string>
     <string name="tab_timeline">Tijdlijn</string>
     <string name="permission_rationale">Toegang tot foto\'s is nodig om je galerij te tonen</string>
@@ -11,4 +14,21 @@
     <string name="empty_timeline">Geen foto\'s</string>
     <string name="permission_partial">Alleen toegang tot geselecteerde foto\'s</string>
     <string name="permission_manage">Wijzigen</string>
+    <string name="tab_settings">Instellingen</string>
+    <string name="showcase_title">Weergavemodus</string>
+    <string name="showcase_description">Alleen de foto\'s die je kiest worden getoond. Om de modus te verlaten of de foto\'s te wijzigen is je vingerafdruk of schermvergrendeling nodig.</string>
+    <string name="showcase_active">Weergavemodus staat aan: alleen de gekozen foto\'s worden getoond.</string>
+    <string name="showcase_selected_count">Geselecteerde foto\'s: %1$d</string>
+    <string name="showcase_select">Foto\'s kiezen</string>
+    <string name="showcase_enter">Weergavemodus aanzetten</string>
+    <string name="showcase_exit">Weergavemodus verlaten</string>
+    <string name="showcase_no_lock">Stel in de systeeminstellingen een schermvergrendeling in (pincode, patroon, wachtwoord of vingerafdruk) om de weergavemodus te gebruiken.</string>
+    <string name="showcase_cancel">Annuleren</string>
+    <string name="showcase_done">Klaar</string>
+    <string name="showcase_clear">Alles deselecteren</string>
+    <string name="showcase_show_selected">Selectie tonen</string>
+    <string name="showcase_show_all">Alles tonen</string>
+    <string name="showcase_none_selected">Geen foto\'s geselecteerd</string>
+    <string name="showcase_next_selected">Volgende geselecteerde foto</string>
+    <string name="showcase_previous_selected">Vorige geselecteerde foto</string>
 </resources>

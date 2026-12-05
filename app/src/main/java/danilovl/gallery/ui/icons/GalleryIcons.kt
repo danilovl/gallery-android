@@ -1,6 +1,7 @@
 package danilovl.gallery.ui.icons
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathBuilder
@@ -86,14 +87,94 @@ object GalleryIcons {
         }
     }
 
-    private fun buildIcon(block: PathBuilder.() -> Unit): ImageVector =
+    val Check: ImageVector by lazy {
+        buildIcon {
+            moveTo(9f, 16.17f)
+            lineTo(4.83f, 12f)
+            lineTo(3.41f, 13.41f)
+            lineTo(9f, 19f)
+            lineTo(21f, 7f)
+            lineTo(19.59f, 5.59f)
+            close()
+        }
+    }
+
+    val ArrowDown: ImageVector by lazy {
+        buildIcon {
+            moveTo(20f, 12f)
+            lineTo(18.59f, 10.59f)
+            lineTo(13f, 16.17f)
+            lineTo(13f, 4f)
+            lineTo(11f, 4f)
+            lineTo(11f, 16.17f)
+            lineTo(5.42f, 10.58f)
+            lineTo(4f, 12f)
+            lineTo(12f, 20f)
+            close()
+        }
+    }
+
+    val ArrowUp: ImageVector by lazy {
+        buildIcon {
+            moveTo(4f, 12f)
+            lineTo(5.41f, 13.41f)
+            lineTo(11f, 7.83f)
+            lineTo(11f, 20f)
+            lineTo(13f, 20f)
+            lineTo(13f, 7.83f)
+            lineTo(18.58f, 13.42f)
+            lineTo(20f, 12f)
+            lineTo(12f, 4f)
+            close()
+        }
+    }
+
+    val Lock: ImageVector by lazy {
+        buildIcon(fillType = PathFillType.EvenOdd) {
+            // Body with the shackle.
+            moveTo(18f, 8f)
+            horizontalLineTo(17f)
+            verticalLineTo(6f)
+            curveTo(17f, 3.24f, 14.76f, 1f, 12f, 1f)
+            curveTo(9.24f, 1f, 7f, 3.24f, 7f, 6f)
+            verticalLineTo(8f)
+            horizontalLineTo(6f)
+            curveTo(4.9f, 8f, 4f, 8.9f, 4f, 10f)
+            verticalLineTo(20f)
+            curveTo(4f, 21.1f, 4.9f, 22f, 6f, 22f)
+            horizontalLineTo(18f)
+            curveTo(19.1f, 22f, 20f, 21.1f, 20f, 20f)
+            verticalLineTo(10f)
+            curveTo(20f, 8.9f, 19.1f, 8f, 18f, 8f)
+            close()
+            // Keyhole.
+            moveTo(12f, 17f)
+            curveTo(10.9f, 17f, 10f, 16.1f, 10f, 15f)
+            curveTo(10f, 13.9f, 10.9f, 13f, 12f, 13f)
+            curveTo(13.1f, 13f, 14f, 13.9f, 14f, 15f)
+            curveTo(14f, 16.1f, 13.1f, 17f, 12f, 17f)
+            close()
+            // Inside of the shackle.
+            moveTo(15.1f, 8f)
+            horizontalLineTo(8.9f)
+            verticalLineTo(6f)
+            curveTo(8.9f, 4.29f, 10.29f, 2.9f, 12f, 2.9f)
+            curveTo(13.71f, 2.9f, 15.1f, 4.29f, 15.1f, 6f)
+            close()
+        }
+    }
+
+    private fun buildIcon(
+        fillType: PathFillType = PathFillType.NonZero,
+        block: PathBuilder.() -> Unit
+    ): ImageVector =
         ImageVector.Builder(
             defaultWidth = 24.dp,
             defaultHeight = 24.dp,
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { block() }
+            path(fill = SolidColor(Color.Black), pathFillType = fillType) { block() }
         }.build()
 
     private fun PathBuilder.rect(left: Float, top: Float, right: Float, bottom: Float) {

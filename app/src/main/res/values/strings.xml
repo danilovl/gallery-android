@@ -14,4 +14,21 @@
     <string name="empty_timeline">No photos</string>
     <string name="permission_partial">Access to selected photos only</string>
     <string name="permission_manage">Change</string>
+    <string name="tab_settings">Settings</string>
+    <string name="showcase_title">View mode</string>
+    <string name="showcase_description">Only the photos you choose are shown. Leaving view mode or changing the photos requires your fingerprint or screen lock.</string>
+    <string name="showcase_active">View mode is on: only the chosen photos are shown.</string>
+    <string name="showcase_selected_count">Selected photos: %1$d</string>
+    <string name="showcase_select">Choose photos</string>
+    <string name="showcase_enter">Turn on view mode</string>
+    <string name="showcase_exit">Turn off view mode</string>
+    <string name="showcase_no_lock">Set up a screen lock (PIN, pattern, password or fingerprint) in system settings to use view mode.</string>
+    <string name="showcase_cancel">Cancel</string>
+    <string name="showcase_done">Done</string>
+    <string name="showcase_clear">Clear all</string>
+    <string name="showcase_show_selected">Show selected</string>
+    <string name="showcase_show_all">Show all</string>
+    <string name="showcase_none_selected">No photos selected</string>
+    <string name="showcase_next_selected">Next selected photo</string>
+    <string name="showcase_previous_selected">Previous selected photo</string>
 </resources>

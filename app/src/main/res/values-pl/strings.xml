@@ -2,6 +2,9 @@
 <resources>
     <string name="app_name">Galeria</string>
     <string name="tab_day">Dzień</string>
+    <string name="tab_on_this_day">Tego dnia</string>
+    <string name="tab_language">Język</string>
+    <string name="empty_on_this_day">Brak zdjęć zrobionych %1$s w poprzednich latach</string>
     <string name="tab_month">Miesiąc</string>
     <string name="tab_timeline">Oś czasu</string>
     <string name="permission_rationale">Dostęp do zdjęć jest wymagany, aby wyświetlić galerię</string>
@@ -11,4 +14,21 @@
     <string name="empty_timeline">Brak zdjęć</string>
     <string name="permission_partial">Dostęp tylko do wybranych zdjęć</string>
     <string name="permission_manage">Zmień</string>
+    <string name="tab_settings">Ustawienia</string>
+    <string name="showcase_title">Tryb przeglądania</string>
+    <string name="showcase_description">Wyświetlane są tylko wybrane przez Ciebie zdjęcia. Wyjście z trybu lub zmiana wyboru wymaga odcisku palca albo blokady ekranu.</string>
+    <string name="showcase_active">Tryb przeglądania jest włączony: wyświetlane są tylko wybrane zdjęcia.</string>
+    <string name="showcase_selected_count">Wybrane zdjęcia: %1$d</string>
+    <string name="showcase_select">Wybierz zdjęcia</string>
+    <string name="showcase_enter">Włącz tryb przeglądania</string>
+    <string name="showcase_exit">Wyłącz tryb przeglądania</string>
+    <string name="showcase_no_lock">Aby używać trybu przeglądania, ustaw blokadę ekranu (PIN, wzór, hasło lub odcisk palca) w ustawieniach systemu.</string>
+    <string name="showcase_cancel">Anuluj</string>
+    <string name="showcase_done">Gotowe</string>
+    <string name="showcase_clear">Odznacz wszystko</string>
+    <string name="showcase_show_selected">Pokaż wybrane</string>
+    <string name="showcase_show_all">Pokaż wszystkie</string>
+    <string name="showcase_none_selected">Brak wybranych zdjęć</string>
+    <string name="showcase_next_selected">Następne wybrane zdjęcie</string>
+    <string name="showcase_previous_selected">Poprzednie wybrane zdjęcie</string>
 </resources>

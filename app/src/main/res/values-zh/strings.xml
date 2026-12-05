@@ -2,6 +2,9 @@
 <resources>
     <string name="app_name">相册</string>
     <string name="tab_day">日</string>
+    <string name="tab_on_this_day">那年今日</string>
+    <string name="tab_language">语言</string>
+    <string name="empty_on_this_day">往年的%1$s没有拍摄照片</string>
     <string name="tab_month">月</string>
     <string name="tab_timeline">时间线</string>
     <string name="permission_rationale">需要照片访问权限才能显示您的相册</string>
@@ -11,4 +14,21 @@
     <string name="empty_timeline">没有照片</string>
     <string name="permission_partial">仅可访问所选照片</string>
     <string name="permission_manage">更改</string>
+    <string name="tab_settings">设置</string>
+    <string name="showcase_title">浏览模式</string>
+    <string name="showcase_description">仅显示您选择的照片。退出该模式或更改照片需要验证指纹或屏幕锁。</string>
+    <string name="showcase_active">浏览模式已开启：仅显示所选照片。</string>
+    <string name="showcase_selected_count">已选照片：%1$d</string>
+    <string name="showcase_select">选择照片</string>
+    <string name="showcase_enter">开启浏览模式</string>
+    <string name="showcase_exit">退出浏览模式</string>
+    <string name="showcase_no_lock">请先在系统设置中设置屏幕锁（PIN 码、图案、密码或指纹），才能使用浏览模式。</string>
+    <string name="showcase_cancel">取消</string>
+    <string name="showcase_done">完成</string>
+    <string name="showcase_clear">全部取消</string>
+    <string name="showcase_show_selected">查看已选</string>
+    <string name="showcase_show_all">显示全部</string>
+    <string name="showcase_none_selected">未选择照片</string>
+    <string name="showcase_next_selected">下一张已选照片</string>
+    <string name="showcase_previous_selected">上一张已选照片</string>
 </resources>

@@ -28,7 +28,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
@@ -39,13 +41,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -54,17 +60,21 @@ import danilovl.gallery.GalleryUiState
 import danilovl.gallery.GalleryViewModel
 import danilovl.gallery.R
 import danilovl.gallery.data.GalleryIndex
+import danilovl.gallery.data.ShowcaseState
 import danilovl.gallery.ui.icons.GalleryIcons
 import danilovl.gallery.ui.screens.DayScreen
 import danilovl.gallery.ui.screens.MonthScreen
 import danilovl.gallery.ui.screens.OnThisDayScreen
+import danilovl.gallery.ui.screens.ShowcaseEditorScreen
 import danilovl.gallery.ui.screens.TimelineScreen
 import danilovl.gallery.util.LocaleHelper
 import danilovl.gallery.util.MediaAccess
 import danilovl.gallery.util.MediaPermissions
+import danilovl.gallery.util.rememberDeviceAuth
+import kotlinx.coroutines.launch
 
 private enum class Tab(@get:StringRes val titleRes: Int, val icon: ImageVector) {
-    LANGUAGE(R.string.tab_language, GalleryIcons.Language),
+    SETTINGS(R.string.tab_settings, GalleryIcons.Language),
     ON_THIS_DAY(R.string.tab_on_this_day, GalleryIcons.Calendar),
     DAY(R.string.tab_day, GalleryIcons.Day),
     MONTH(R.string.tab_month, GalleryIcons.Month),
@@ -87,9 +97,13 @@ fun GalleryApp(
         if (access != MediaAccess.NONE) viewModel.refresh()
     }
 
-    // The user can change access in system settings while the app is in background.
+    val auth = rememberDeviceAuth()
+    var canLock by remember { mutableStateOf(auth.isAvailable) }
+
+    // The user can change access and the screen lock in system settings while the app is in background.
     LifecycleResumeEffect(Unit) {
         access = MediaPermissions.access(context)
+        canLock = auth.isAvailable
         onPauseOrDispose { }
     }
 
@@ -99,6 +113,21 @@ fun GalleryApp(
 
     val pagerState = rememberPagerState(initialPage = Tab.ON_THIS_DAY.ordinal) { Tab.entries.size }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var editing by rememberSaveable { mutableStateOf(false) }
+
+    val exitTitle = stringResource(R.string.showcase_exit)
+    val editTitle = stringResource(R.string.showcase_select)
+    val showcaseActive = (state as? GalleryUiState.Content)?.showcase?.active == true
+
+    val exitShowcase: () -> Unit = { auth.authenticate(exitTitle) { viewModel.exitShowcase() } }
+    // Always confirmed, so nobody can change the list while the phone is unlocked in someone else's hands.
+    val editShowcase: () -> Unit = { auth.authenticate(editTitle) { editing = true } }
+    val enterShowcase: () -> Unit = {
+        viewModel.enterShowcase()
+        // "On this day" is usually empty for a small selection: start on the full list.
+        scope.launch { pagerState.animateScrollToPage(Tab.TIMELINE.ordinal) }
+    }
 
     Scaffold { padding ->
         Box(
@@ -112,8 +141,23 @@ fun GalleryApp(
                 return@Box
             }
 
+            val content = state as? GalleryUiState.Content
+            if (editing && content != null) {
+                ShowcaseEditorScreen(
+                    library = content.library.all,
+                    initialSelection = content.showcase.selected,
+                    onDone = {
+                        viewModel.setShowcasePhotos(it)
+                        editing = false
+                    },
+                    onCancel = { editing = false }
+                )
+                return@Box
+            }
+
             Column(Modifier.fillMaxSize()) {
-                if (access == MediaAccess.PARTIAL) {
+                // In view mode a guest must not be able to change the photo access.
+                if (access == MediaAccess.PARTIAL && !showcaseActive) {
                     PartialAccessBar { launcher.launch(MediaPermissions.toRequest) }
                 }
                 Box(Modifier.weight(1f)) {
@@ -126,7 +170,17 @@ fun GalleryApp(
                         is GalleryUiState.Content -> TabsPager(
                             index = s.index,
                             pagerState = pagerState,
-                            onLanguageSelected = onLanguageSelected
+                            settings = {
+                                SettingsScreen(
+                                    showcase = s.showcase,
+                                    library = s.library,
+                                    canLock = canLock,
+                                    onEnter = enterShowcase,
+                                    onExit = exitShowcase,
+                                    onEdit = editShowcase,
+                                    onLanguageSelected = onLanguageSelected
+                                )
+                            }
                         )
                     }
                 }
@@ -139,6 +193,15 @@ fun GalleryApp(
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 16.dp)
             )
+
+            if (showcaseActive) {
+                ShowcaseLockButton(
+                    onClick = exitShowcase,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 16.dp, bottom = 9.dp)
+                )
+            }
         }
     }
 }
@@ -147,7 +210,7 @@ fun GalleryApp(
 private fun TabsPager(
     index: GalleryIndex,
     pagerState: androidx.compose.foundation.pager.PagerState,
-    onLanguageSelected: (String) -> Unit
+    settings: @Composable () -> Unit
 ) {
     val stateHolder = rememberSaveableStateHolder()
     HorizontalPager(
@@ -158,7 +221,7 @@ private fun TabsPager(
         val tab = Tab.entries[page]
         stateHolder.SaveableStateProvider(tab) {
             when (tab) {
-                Tab.LANGUAGE -> LanguageScreen(onLanguageSelected)
+                Tab.SETTINGS -> settings()
                 Tab.ON_THIS_DAY -> OnThisDayScreen(index)
                 Tab.DAY -> DayScreen(index.byDayOfWeek)
                 Tab.MONTH -> MonthScreen(index.byMonth)
@@ -215,10 +278,94 @@ private fun PagerIndicator(
 }
 
 @Composable
-private fun LanguageScreen(onLanguageSelected: (String) -> Unit) {
+private fun ShowcaseLockButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = GalleryIcons.Lock,
+            contentDescription = stringResource(R.string.showcase_exit),
+            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@Composable
+private fun SettingsScreen(
+    showcase: ShowcaseState,
+    library: GalleryIndex,
+    canLock: Boolean,
+    onEnter: () -> Unit,
+    onExit: () -> Unit,
+    onEdit: () -> Unit,
+    onLanguageSelected: (String) -> Unit
+) {
     val context = LocalContext.current
     val current = remember { LocaleHelper.effectiveLanguage(context) }
+    // Ids of deleted photos may stay in the selection: count only the existing ones.
+    val selectedCount = remember(library, showcase.selected) {
+        library.all.count { it.id in showcase.selected }
+    }
+
     LazyColumn(modifier = Modifier.fillMaxSize()) {
+        item(key = "showcase") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SettingsTitle(stringResource(R.string.showcase_title))
+                Text(
+                    text = stringResource(
+                        if (showcase.active) R.string.showcase_active else R.string.showcase_description
+                    ),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Text(
+                    text = stringResource(R.string.showcase_selected_count, selectedCount),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                )
+                if (!showcase.active && !canLock) {
+                    Text(
+                        text = stringResource(R.string.showcase_no_lock),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                OutlinedButton(onClick = onEdit, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.showcase_select))
+                }
+                if (showcase.active) {
+                    Button(onClick = onExit, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.showcase_exit))
+                    }
+                } else {
+                    Button(
+                        onClick = onEnter,
+                        enabled = canLock && selectedCount > 0,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.showcase_enter))
+                    }
+                }
+            }
+            HorizontalDivider(thickness = 0.5.dp)
+        }
+
+        item(key = "language") {
+            Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
+                SettingsTitle(stringResource(R.string.tab_language))
+            }
+        }
+
         items(LocaleHelper.languages, key = { it.code }) { language ->
             val isSelected = language.code == current
             Row(
@@ -246,6 +393,15 @@ private fun LanguageScreen(onLanguageSelected: (String) -> Unit) {
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp)
         }
     }
+}
+
+@Composable
+private fun SettingsTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold
+    )
 }
 
 @Composable

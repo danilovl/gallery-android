@@ -1,24 +1,31 @@
 package danilovl.gallery.ui.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.grid.LazyGridLayoutInfo
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -34,9 +41,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import danilovl.gallery.data.Photo
+import kotlin.math.max
+import kotlin.math.min
 
 /** Discrete cell sizes (dp) the pinch gesture steps through. */
 private val CELL_LEVELS = intArrayOf(72, 90, 110, 150, 220)
@@ -48,13 +58,31 @@ private val HeaderHeight = 40.dp
 private val GridStartPadding = 4.dp
 private val GridEndPadding = 24.dp
 
+/**
+ * Turns the grid into a picker: taps toggle photos instead of opening the viewer,
+ * a tap on a header toggles its whole group, long press + slide selects a range.
+ */
+@Immutable
+class PhotoSelection(
+    val selected: Set<Long>,
+    val onChange: (Set<Long>) -> Unit
+) {
+    /** Selects all of [photos], or deselects them if they are all selected already. */
+    fun toggle(photos: List<Photo>) {
+        val ids = photos.mapTo(HashSet()) { it.id }
+        onChange(if (selected.containsAll(ids)) selected - ids else selected + ids)
+    }
+}
+
 /** @param photos must be sorted newest first (as provided by GalleryIndex). */
 @Composable
 fun SectionedPhotoGrid(
     photos: List<Photo>,
     emptyText: String,
+    modifier: Modifier = Modifier,
     subGroup: SubGroup = SubGroup.MONTH,
-    modifier: Modifier = Modifier
+    selection: PhotoSelection? = null,
+    gridState: LazyGridState = rememberLazyGridState()
 ) {
     if (photos.isEmpty()) {
         EmptyState(emptyText, modifier)
@@ -62,10 +90,14 @@ fun SectionedPhotoGrid(
     }
 
     val sections = remember(photos, subGroup) { buildSections(photos, subGroup) }
+    val groups = remember(sections, selection != null) {
+        if (selection != null) groupPhotos(sections) else emptyMap()
+    }
     var selectedId by rememberSaveable { mutableStateOf<Long?>(null) }
     var level by rememberSaveable { mutableIntStateOf(DEFAULT_LEVEL) }
 
-    val gridState = rememberLazyGridState()
+    val dragSelect = rememberDragSelectState(gridState, sections, selection)
+    val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
     val headerHeightPx = with(density) { HeaderHeight.toPx() }
 
@@ -109,7 +141,9 @@ fun SectionedPhotoGrid(
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             state = gridState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .dragSelect(dragSelect, enabled = selection != null, haptics = haptics),
             contentPadding = PaddingValues(start = GridStartPadding, end = GridEndPadding, bottom = 8.dp)
         ) {
             items(
@@ -119,17 +153,34 @@ fun SectionedPhotoGrid(
                 span = { if (sections[it] is Section.Header) GridItemSpan(maxLineSpan) else GridItemSpan(1) }
             ) { index ->
                 when (val section = sections[index]) {
-                    is Section.Header -> SubHeader(section.label)
-                    is Section.Item -> PhotoCell(section.photo, thumbnailPx) {
-                        android.util.Log.d("GalleryDbg", "cell click ${section.photo.id}")
-                        selectedId = section.photo.id
+                    is Section.Header -> SubHeader(
+                        label = section.label,
+                        checked = selection?.let { groups[section.label].allIn(it.selected) },
+                        onClick = selection?.let { s -> { s.toggle(groups[section.label].orEmpty()) } }
+                    )
+
+                    is Section.Item -> PhotoCell(
+                        photo = section.photo,
+                        thumbnailPx = thumbnailPx,
+                        selected = selection?.let { section.photo.id in it.selected }
+                    ) {
+                        if (selection != null) {
+                            selection.toggle(listOf(section.photo))
+                        } else {
+                            android.util.Log.d("GalleryDbg", "cell click ${section.photo.id}")
+                            selectedId = section.photo.id
+                        }
                     }
                 }
             }
         }
 
         stickyLabel?.let { label ->
-            StickyHeaderOverlay(label) {
+            StickyHeaderOverlay(
+                label = label,
+                checked = selection?.let { groups[label].allIn(it.selected) },
+                onClick = selection?.let { s -> { s.toggle(groups[label].orEmpty()) } }
+            ) {
                 stickyHeaderOffset(gridState.layoutInfo, sections, headerHeightPx)
             }
         }
@@ -149,6 +200,86 @@ fun SectionedPhotoGrid(
             )
         }
     }
+}
+
+/**
+ * Knows whether selected photos lie above or below what the grid currently shows, and scrolls to
+ * the nearest one. Create with [rememberSelectionJumper].
+ */
+@Stable
+class SelectionJumper internal constructor(
+    private val gridState: LazyGridState,
+    private val headerHeightPx: Float
+) {
+    /** Grid item indices of the selected photos, ascending. */
+    internal var selectedIndices by mutableStateOf(IntArray(0))
+
+    /** Items whose center is on screen and not hidden by the pinned header. */
+    private val visibleRange by derivedStateOf {
+        val info = gridState.layoutInfo
+        var first = Int.MAX_VALUE
+        var last = -1
+        for (item in info.visibleItemsInfo) {
+            val center = item.offset.y + item.size.height / 2
+            if (center >= headerHeightPx && center <= info.viewportSize.height) {
+                first = min(first, item.index)
+                last = max(last, item.index)
+            }
+        }
+        if (last < 0) null else first..last
+    }
+
+    val hasAbove: Boolean by derivedStateOf {
+        val range = visibleRange
+        range != null && selectedIndices.isNotEmpty() && selectedIndices.first() < range.first
+    }
+
+    val hasBelow: Boolean by derivedStateOf {
+        val range = visibleRange
+        range != null && selectedIndices.isNotEmpty() && selectedIndices.last() > range.last
+    }
+
+    suspend fun jumpUp() {
+        val range = visibleRange ?: return
+        selectedIndices.lastOrNull { it < range.first }?.let { scrollTo(it) }
+    }
+
+    suspend fun jumpDown() {
+        val range = visibleRange ?: return
+        selectedIndices.firstOrNull { it > range.last }?.let { scrollTo(it) }
+    }
+
+    private suspend fun scrollTo(index: Int) {
+        gridState.scrollToItem(index)
+        // Keep the photo below the pinned header instead of under it.
+        gridState.scrollBy(-headerHeightPx)
+    }
+}
+
+/** [photos] and [subGroup] must be the ones the grid driven by [gridState] shows. */
+@Composable
+fun rememberSelectionJumper(
+    gridState: LazyGridState,
+    photos: List<Photo>,
+    subGroup: SubGroup,
+    selected: Set<Long>
+): SelectionJumper {
+    val density = LocalDensity.current
+    val jumper = remember(gridState, density) {
+        SelectionJumper(gridState, with(density) { HeaderHeight.toPx() })
+    }
+    // Built once per library; then each selection change costs O(selected), which matters while drag-selecting.
+    val indexOfPhoto = remember(photos, subGroup) {
+        val sections = buildSections(photos, subGroup)
+        HashMap<Long, Int>(photos.size * 2).apply {
+            sections.forEachIndexed { index, section -> if (section is Section.Item) put(section.photo.id, index) }
+        }
+    }
+    val indices = remember(indexOfPhoto, selected) {
+        selected.mapNotNull { indexOfPhoto[it] }.toIntArray().apply { sort() }
+    }
+    SideEffect { jumper.selectedIndices = indices }
+    return jumper
 }
 
 /** Offset of the pinned header: follows the real header at the top and is pushed up by the next one. */
@@ -175,22 +306,49 @@ private fun stickyHeaderOffset(
     return base
 }
 
+/** Photos of every group, keyed by the group label (labels are unique per group). */
+private fun groupPhotos(sections: List<Section>): Map<String, List<Photo>> {
+    val result = LinkedHashMap<String, MutableList<Photo>>()
+    for (section in sections) {
+        if (section is Section.Item) result.getOrPut(section.label) { ArrayList() }.add(section.photo)
+    }
+    return result
+}
+
+private fun List<Photo>?.allIn(ids: Set<Long>): Boolean =
+    !isNullOrEmpty() && all { it.id in ids }
+
+/**
+ * @param checked null outside of selection mode; otherwise whether the whole group is picked.
+ */
 @Composable
-private fun SubHeader(label: String) {
-    Text(
-        text = label,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-        fontWeight = FontWeight.Bold,
+private fun SubHeader(label: String, checked: Boolean? = null, onClick: (() -> Unit)? = null) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-    )
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f)
+        )
+        if (checked != null) SelectionMark(selected = checked, onImage = false)
+    }
 }
 
 /** [offsetY] is read in the layer block, so scrolling only re-draws the header, never recomposes it. */
 @Composable
-private fun StickyHeaderOverlay(label: String, offsetY: () -> Float) {
+private fun StickyHeaderOverlay(
+    label: String,
+    checked: Boolean?,
+    onClick: (() -> Unit)?,
+    offsetY: () -> Float
+) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier
@@ -199,14 +357,10 @@ private fun StickyHeaderOverlay(label: String, offsetY: () -> Float) {
             .graphicsLayer { translationY = offsetY() }
     ) {
         Box(contentAlignment = Alignment.CenterStart) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold,
-                // Align with the in-grid headers, which are inset by the grid's start padding.
-                modifier = Modifier.padding(start = 16.dp + GridStartPadding, end = 16.dp)
-            )
+            // Align with the in-grid headers, which are inset by the grid's start padding.
+            Box(Modifier.padding(start = GridStartPadding, end = GridEndPadding)) {
+                SubHeader(label, checked, onClick)
+            }
         }
     }
 }
